@@ -1,0 +1,49 @@
+{
+  "name": "@tier2-agent/agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview",
+    "deploy": "wrangler d1 migrations apply DB --remote && vite build && wrangler deploy",
+    "db:migrate": "wrangler d1 migrations apply DB --local",
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p web/tsconfig.json",
+    "test": "bun test src"
+  },
+  "dependencies": {
+    "@cloudflare/sandbox": "0.12.14",
+    "@earendil-works/pi-ai": "1.7.0",
+    "@flue/react": "^2.3.1",
+    "@flue/runtime": "^2.3.1",
+    "@flue/sdk": "^2.3.1",
+    "@tanstack/react-query": "^5.108.4",
+    "@tanstack/react-router": "^1.170.46",
+    "@tier2-agent/mcp": "workspace:*",
+    "@tier2-agent/security": "workspace:*",
+    "dompurify": "^3.5.0",
+    "e2b": "^2.66.0",
+    "hono": "^4.13.23",
+    "lucide-react": "^1.84.0",
+    "marked": "^18.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "valibot": "^1.5.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "1.52.1",
+    "@cloudflare/workers-types": "^5.20261129.1",
+    "@flue/vite": "^2.3.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "bun-types": "^1.4.5",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^6",
+    "vite": "8.2.1",
+    "wrangler": "4.123.0"
+  }
+}

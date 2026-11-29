@@ -1,0 +1,51 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "tier2-agent",
+  "compatibility_date": "2026-08-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+
+  // Local dev skips building the sandbox container so `bun run dev` works
+  // without Docker. Set to true (with Docker running) to test sandbox agents
+  // locally.
+  "dev": { "enable_containers": false },
+
+  // The console SPA. Every prefix app.ts serves must be listed here, or the
+  // SPA fallback answers it with index.html.
+  "assets": {
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/agents/assistant/*", "/channels/*", "/health"]
+  },
+
+  // Workers AI: the default model provider, no API key needed.
+  "ai": { "binding": "AI" },
+
+  // `bun run setup` replaces database_id with the id of the database it creates.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "tier2-agent",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // Schedules: claim due rows once a minute (src/cloudflare.ts).
+  "triggers": { "crons": ["* * * * *"] },
+
+  // Cloudflare Sandbox (Containers). Needs Workers Paid, and Docker locally to
+  // build the image. On the Free plan, delete the "containers" block and give
+  // your agents sandbox "none" or "e2b". See README "Plans".
+  "durable_objects": {
+    "bindings": [{ "name": "Sandbox", "class_name": "Sandbox" }]
+  },
+  "containers": [
+    { "class_name": "Sandbox", "image": "./Dockerfile", "instance_type": "standard-1", "max_instances": 10 }
+  ],
+
+  // Append-only. Never edit or reorder a deployed entry.
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["FlueAssistantAgent", "Sandbox"] }
+  ]
+}

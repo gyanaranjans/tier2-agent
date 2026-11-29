@@ -1,0 +1,22 @@
+# Copy to .dev.vars for local development. `bun run setup` does this for you.
+
+# Seals Slack tokens and connector credentials at rest, and signs sessions.
+SECRET_KEY=change-me-to-a-long-random-string
+# Required once, to create the first (owner) account at /setup.
+SETUP_TOKEN=change-me
+
+# Optional model providers. The default model runs on Workers AI and needs none.
+# ANTHROPIC_API_KEY=
+# OPENAI_API_KEY=
+# OPENROUTER_API_KEY=
+
+# Optional: E2B sandboxes (agent sandbox mode "e2b").
+# E2B_API_KEY=
+# E2B_TEMPLATE=base
+
+# Optional: raises web_search rate limits.
+# PARALLEL_API_KEY=
+
+# Optional: Cloudflare Access SSO instead of passwords.
+# CF_ACCESS_TEAM_DOMAIN=yourteam.cloudflareaccess.com
+# CF_ACCESS_AUD=

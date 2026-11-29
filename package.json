@@ -1,0 +1,21 @@
+{
+  "name": "tier2-agent",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "setup": "bun scripts/setup.ts",
+    "dev": "bun run --cwd apps/agent dev",
+    "build": "bun run --cwd apps/agent build",
+    "deploy": "bun run --cwd apps/agent deploy",
+    "test": "bun test",
+    "typecheck": "bun run --cwd apps/agent typecheck",
+    "secret-scan": "bun scripts/secret-scan.ts",
+    "mock": "bun scripts/mock-services.ts",
+    "e2e": "bun scripts/e2e.ts"
+  }
+}

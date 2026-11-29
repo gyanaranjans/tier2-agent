@@ -1,0 +1,165 @@
+@import 'tailwindcss';
+
+/*
+ * Token layer. Components style through these names (bg-surface, text-ink,
+ * border-line, bg-accent...), never raw colors. Light is the complete palette
+ * on :root; dark redefines the same tokens.
+ */
+:root {
+  --ink: #0b1f1c;
+  --ink-2: #3b4f4b;
+  --ink-3: #6b7d79;
+  --ground: #f5f7f6;
+  --surface: #ffffff;
+  --surface-2: #eef2f1;
+  --line: #dde4e2;
+  --line-strong: #c4cfcc;
+  --accent: #0f766e;
+  --accent-ink: #ffffff;
+  --accent-soft: #e2f3f1;
+  --accent-text: #0b5e57;
+  --ok: #15803d;
+  --ok-soft: #e7f6ec;
+  --warn: #b45309;
+  --warn-soft: #fdf3e2;
+  --danger: #b91c1c;
+  --danger-soft: #fdecec;
+  --code-bg: #0f1d1b;
+  --code-ink: #d7e5e2;
+  --shadow: 0 1px 2px rgb(11 31 28 / 0.06), 0 4px 16px rgb(11 31 28 / 0.05);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #e6efed;
+    --ink-2: #b2c2bf;
+    --ink-3: #7d918d;
+    --ground: #0a1513;
+    --surface: #101e1b;
+    --surface-2: #162724;
+    --line: #22362f;
+    --line-strong: #2f4741;
+    --accent: #2dd4bf;
+    --accent-ink: #04201c;
+    --accent-soft: #10302b;
+    --accent-text: #5eead4;
+    --ok: #4ade80;
+    --ok-soft: #10291a;
+    --warn: #fbbf24;
+    --warn-soft: #2b2110;
+    --danger: #f87171;
+    --danger-soft: #2e1414;
+    --code-bg: #07100e;
+    --code-ink: #d7e5e2;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
+  }
+}
+
+@theme inline {
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-text: var(--accent-text);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-code-bg: var(--code-bg);
+  --color-code-ink: var(--code-ink);
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --shadow-card: var(--shadow);
+}
+
+html,
+body {
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Rendered markdown in chat and memory previews. */
+.prose-chat {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.prose-chat > * + * {
+  margin-top: 0.6em;
+}
+.prose-chat h1,
+.prose-chat h2,
+.prose-chat h3 {
+  font-weight: 600;
+  margin-top: 1em;
+}
+.prose-chat h1 { font-size: 1.15rem; }
+.prose-chat h2 { font-size: 1.05rem; }
+.prose-chat h3 { font-size: 1rem; }
+.prose-chat ul { list-style: disc; padding-left: 1.25rem; }
+.prose-chat ol { list-style: decimal; padding-left: 1.25rem; }
+.prose-chat li + li { margin-top: 0.2em; }
+.prose-chat a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; }
+.prose-chat code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.05em 0.3em;
+}
+.prose-chat pre {
+  background: var(--code-bg);
+  color: var(--code-ink);
+  border-radius: 8px;
+  padding: 0.75rem 0.9rem;
+  overflow-x: auto;
+  font-size: 0.82rem;
+}
+.prose-chat pre code { background: none; border: 0; padding: 0; color: inherit; }
+.prose-chat blockquote { border-left: 3px solid var(--line-strong); padding-left: 0.75rem; color: var(--ink-2); }
+.prose-chat table { border-collapse: collapse; display: block; overflow-x: auto; font-size: 0.9em; }
+.prose-chat th,
+.prose-chat td { border: 1px solid var(--line); padding: 0.3rem 0.55rem; text-align: left; }
+.prose-chat hr { border-color: var(--line); }
+
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.rise-in { animation: rise-in 180ms ease-out both; }
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+.pulse-dot { animation: pulse-dot 1.2s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rise-in, .pulse-dot { animation: none; }
+}
