@@ -16,6 +16,7 @@
     "typecheck": "bun run --cwd apps/agent typecheck",
     "secret-scan": "bun scripts/secret-scan.ts",
     "mock": "bun scripts/mock-services.ts",
-    "e2e": "bun scripts/e2e.ts"
+    "e2e": "bun scripts/e2e.ts",
+    "harness": "bun scripts/harness.ts"
   }
 }

@@ -11,8 +11,16 @@ import { openAICompletionsApi } from '@earendil-works/pi-ai/api/openai-completio
 import { setProvider } from '@flue/runtime'
 
 export function registerOptionalProviders(env: Record<string, string | undefined>): void {
-  const baseUrl = env.LOCAL_MODEL_URL
-  if (!baseUrl) return
+  const configuredUrl = env.LOCAL_MODEL_URL
+  if (!configuredUrl) return
+  let url: URL
+  try { url = new URL(configuredUrl) } catch { throw new Error('The OpenAI-compatible endpoint URL is invalid.') }
+  const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+  if (url.username || url.password || url.search || url.hash ||
+      (url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback && env.DEV_ALLOW_LOCAL_URLS === '1'))) {
+    throw new Error('Use an HTTPS OpenAI-compatible endpoint without embedded credentials. Loopback HTTP requires the local development opt-in.')
+  }
+  const baseUrl = url.href.replace(/\/$/, '')
   const id = env.LOCAL_MODEL_ID || 'default'
   const apiKey = env.LOCAL_MODEL_KEY
   setProvider(

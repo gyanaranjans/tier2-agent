@@ -8,6 +8,13 @@ SETUP_TOKEN=change-me
 # Optional model providers. The default model runs on Workers AI and needs none.
 # ANTHROPIC_API_KEY=
 # OPENAI_API_KEY=
+# GEMINI_API_KEY=
+
+# Optional OpenAI-compatible inference endpoint (HTTPS outside local dev).
+# LOCAL_MODEL_URL=
+# LOCAL_MODEL_ID=
+# LOCAL_MODEL_KEY=
+# DEV_ALLOW_LOCAL_URLS=1  # localhost development only
 # OPENROUTER_API_KEY=
 
 # Optional: E2B sandboxes (agent sandbox mode "e2b").

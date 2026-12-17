@@ -1,138 +1,50 @@
-# tier2-agent
+# Tier2 Agent Harness
 
-Your team's own AI agents on Cloudflare. Each agent has its own persona, memory, tools, sandbox and Slack bot. You run them from a web console that deploys in the same Worker as the agents.
+A lightweight, low-cost AI agent harness for Cloudflare and Slack. One Worker, Cloudflare-native D1 and Durable Objects, no web console. Talk to your agent in a terminal or Slack.
 
-- **One deploy.** The agents, API, Slack endpoint, scheduler and console are one Cloudflare Worker.
-- **Free when idle.** Conversations are Durable Objects and sandboxes sleep. There is no server to keep running.
-- **No keys to start.** The default model runs on Workers AI. Add Anthropic, OpenAI, OpenRouter or a local model whenever you like.
-- **You own the data.** Config, memory, schedules and transcripts live in your D1 database and your Durable Objects.
+The standard deployment uses no Containers. Small workloads can fit Cloudflare's free allowances; [hosting](https://developers.cloudflare.com/workers/platform/pricing/) and [model inference](https://developers.cloudflare.com/workers-ai/platform/pricing/) have separate limits. The default gpt-oss-120b model needs no separate API key. Paid models, optional sandboxes and external services can cost extra.
 
-It is the general-purpose harness behind [Tier2](https://tier2.dev)'s support agent, extracted and cleaned up, and built on [Flue](https://flueframework.com).
+## Give this to your coding agent
 
-## What an agent can do
-
-| Capability | Notes |
-|---|---|
-| **Persona** | Start from a template (Assistant, Engineer, Researcher, Ops, Writer, Chief of staff), then edit it freely. |
-| **Slack** | Each agent is its own Slack app. Mention it in a thread or DM it. A ⏳ reaction shows while it works, and it replies in the thread. |
-| **Console chat** | Streaming replies, with every tool call visible (input, output, duration). Slack, API and scheduled conversations can be read here too. |
-| **Memory** | Remembers facts across conversations. A fact learned from outside content (web pages, connectors, people outside the team) waits for human review before the agent uses it. |
-| **Sandbox** | A Linux machine per conversation, with root, git, python and node. It can install anything, and no credentials ever enter it. You choose Cloudflare Sandbox or E2B. |
-| **Web** | Search and read pages with no key needed (Parallel's free search, with DuckDuckGo as fallback). |
-| **Connectors** | Any remote MCP server (Linear, Notion, GitHub, Sentry, your own), with OAuth or header auth. Credentials are encrypted at rest. |
-| **Schedules** | Agents create recurring jobs when asked ("every weekday at 9, post open PRs here"). You can also add them in the console with cron and a timezone. |
-| **Skills** | Procedures in the Agent Skills format, loaded only when a task needs them. |
-| **HTTP API** | Per-agent API keys. Send a message and wait for the reply in one call. |
-
-## Quickstart (15 minutes)
-
-You need [Bun](https://bun.sh), [Node.js](https://nodejs.org) 20 or newer (the Cloudflare dev server runs on Node), and a Cloudflare account.
-
-```bash
-git clone https://github.com/gyanaranjans/tier2-agent && cd tier2-agent
-bun install
-bun run setup              # generates secrets into apps/agent/.dev.vars, migrates the local DB
-bun run dev                # http://127.0.0.1:5173 (REMOTE_BINDINGS=0 bun run dev if you have not run wrangler login)
+```text
+Deploy this harness to my Cloudflare account using its own tier2-agent-harness
+Worker and a fresh native D1 database. Do not use an existing app's resources,
+upgrade my plan, or publish credentials. Check the target account with me.
+Use the README's Wrangler commands, verify /health, and give me the Slack app
+link, the generated manifest, and the exact event URL for my new Worker.
+Pause for my Cloudflare sign-in and Slack app approval when required.
 ```
 
-Open the URL, enter the setup token that `setup` printed, and create your workspace. Then create an agent from a persona.
+## Deploy
 
-> **Models in local dev.** Workers AI has no local emulator, so dev reaches it through a remote binding, which needs `wrangler login`. Without that, run with `REMOTE_BINDINGS=0` and either put a provider key in `apps/agent/.dev.vars` (for example `ANTHROPIC_API_KEY=...`, then set the agent's model to `anthropic/claude-haiku-4-5`), or point `LOCAL_MODEL_URL` at Ollama or LM Studio and use `local/<model>`.
->
-> **If `node` is aliased to Bun** on your machine, the dev server starts but drops some requests into new conversations ("socket connection was closed"). Install a real Node and run `node apps/agent/node_modules/vite/bin/vite.js dev` from `apps/agent`.
+Requirements: [Bun](https://bun.sh), real [Node.js](https://nodejs.org) 24 LTS, and a Cloudflare account. These commands assume a fresh installation with the Worker and D1 names `tier2-agent-harness`. Check Workers & Pages first: the setup command does not reserve the Worker name. If the name is already in use, set `TIER2_INSTALL_NAME` to a unique name when running setup. Never use another app's database ID.
 
-### Deploy
-
-```bash
-cd apps/agent && bunx wrangler login && cd ../..
-bun run setup --remote     # creates the D1 database and uploads SECRET_KEY and SETUP_TOKEN
-bun run deploy             # remote migrations, build, wrangler deploy
+```sh
+bun install --frozen-lockfile
+(cd apps/agent && bunx wrangler login && bunx wrangler whoami)
+bun run setup --remote    # creates and binds a fresh Cloudflare D1 database
+# Optional first-install override: TIER2_INSTALL_NAME=my-unique-harness bun run setup --remote
+bun run deploy            # applies remote D1 migrations, builds, and deploys with Wrangler
 ```
 
-Open your `*.workers.dev` URL and set up the workspace the same way.
+A fresh Worker rejects workspace setup until its two secrets are set. Set two distinct random values through Wrangler's hidden prompts immediately after the first deployment. Use a fresh 32-byte random value for `SECRET_KEY`. Keep `SETUP_TOKEN` private until owner setup. Don't copy local dev secrets, replace existing production secrets, or commit the database ID. Keep the same bound config when rerunning deployment for this installation.
 
-### Connect an agent to Slack
-
-1. In the console, open the agent, then **Channels**, then **Create app in Slack**. The manifest already has the scopes, events and request URL for this agent.
-2. Install the app to your workspace. Then copy the **Bot User OAuth Token** and the **Signing Secret** into the console.
-3. Invite the app to a channel (`/invite @YourAgent`) and mention it.
-
-## Plans and requirements
-
-| You want | Plan | Setup |
-|---|---|---|
-| Chat agents (no sandbox) | Workers Free | Nothing extra |
-| Cloudflare Sandbox | Workers Paid | Docker to build the image. Set `dev.enable_containers: true` in `wrangler.jsonc` to use it locally |
-| E2B sandbox | Any | `wrangler secret put E2B_API_KEY` |
-| Claude, GPT and other models | Any | `wrangler secret put ANTHROPIC_API_KEY` (or the provider's key) |
-| SSO | Any | Cloudflare Access in front of the Worker, plus `CF_ACCESS_TEAM_DOMAIN` and `CF_ACCESS_AUD` |
-
-**On the Free plan,** delete the `containers` block from `apps/agent/wrangler.jsonc` and give your agents the sandbox mode `none` or `e2b`.
-
-## Configuration
-
-Set these as Worker secrets (`wrangler secret put NAME`) or, locally, in `apps/agent/.dev.vars`.
-
-| Name | Required | Purpose |
-|---|---|---|
-| `SECRET_KEY` | yes | Signs sessions and encrypts Slack tokens and connector credentials. To rotate, move the old value to `SECRET_KEY_PREVIOUS`. |
-| `SETUP_TOKEN` | first run | Needed once, to create the owner account. |
-| `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, ... | no | Model providers. Any provider [Flue supports](https://flueframework.com/docs/guide/models/). |
-| `LOCAL_MODEL_URL`, `LOCAL_MODEL_ID`, `LOCAL_MODEL_KEY` | no | Any OpenAI-compatible endpoint, used as `local/<id>`. |
-| `E2B_API_KEY`, `E2B_TEMPLATE`, `E2B_DOMAIN` | no | E2B sandboxes. |
-| `PARALLEL_API_KEY` | no | Raises the web search rate limit. |
-| `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD` | no | Cloudflare Access SSO in place of passwords. |
-
-## Architecture
-
-```
-Browser ── / (console SPA) ─┐
-        ── /api/*  ─────────┤   one Worker: Hono app.ts
-        ── /agents/* ───────┤     ├ console REST API (cookie session)
-Slack ─── /channels/slack/:agent/events (signed, per-agent secret)
-Backend ─ /api/v1/agents/:id/messages (API key)
-Cron ──── every minute: claim due schedules
-                            │
-              Assistant agent (Flue, one Durable Object per conversation)
-              persona · memory · open loop · budgets · tools · skills
-                            │
-        D1 (config, memory, schedules, sessions) · Sandbox (container or E2B)
+```sh
+(cd apps/agent && bunx wrangler secret put SECRET_KEY)
+(cd apps/agent && bunx wrangler secret put SETUP_TOKEN)
+export TIER2_URL=https://tier2-agent-harness.YOUR-SUBDOMAIN.workers.dev
+bun run harness health
+bun run harness setup assistant
+bun run harness chat assistant
 ```
 
-One agent function serves every agent. The conversation id (`<agentId>~<channel>~...`) says which agent a conversation belongs to, and the agent reloads its config from D1 on every message. So adding an agent is a row, not a deploy. The full design is in [docs/PRD.md](docs/PRD.md).
+Setup asks for an owner email, password, workspace name, and setup token. Passwords and tokens aren't echoed. Subsequent setup signs in, reuses the agent, and keeps its existing local chat key. Follow up in the same conversation with `bun run harness chat assistant CONVERSATION_ID`.
 
-## Extending
+## Connect your own Slack bot
 
-- **A tool:** add `apps/agent/src/tools/<name>.ts` (a Flue `defineTool`) and mount it in `src/agents/assistant.ts`, under a tool group.
-- **A built-in skill:** add it to `src/skills/builtin.ts`. Per-agent skills are edited in the console.
-- **A persona template:** add it to `src/personas/index.ts`.
-- **A channel:** follow `src/channels/slack/`. Verify the request, then `dispatch(Assistant, { id: conversationId(agent, channel, ...), ... })`.
+1. Run `bun run harness slack-manifest assistant`. It prints JSON containing your Worker's actual event URL: `${TIER2_URL}/channels/slack/assistant/events`.
+2. [Create a Slack app](https://api.slack.com/apps), select **From an app manifest**, and paste the JSON. Review its scopes and install it into your workspace; a Slack admin may need to approve it.
+3. Run `bun run harness slack-connect assistant`. Paste the **Bot User OAuth Token** and **Signing Secret** at the hidden prompts. Do not send these to your coding agent.
+4. Invite the bot to a test channel, mention it in a thread, then try a DM.
 
-```bash
-bun run test        # unit tests
-bun run typecheck
-bun run secret-scan
-```
-
-### End-to-end test (no keys, no Slack workspace)
-
-`scripts/mock-services.ts` stands in for the model, the Slack Web API and an MCP server. `scripts/e2e.ts` then drives the whole product through the HTTP surface: setup and sign-in, agents, memory and the review gate, skills, connectors, console chat, Slack (signed events, threads, DMs, replies, reactions), schedules and the cron trigger, the HTTP API, members and roles, and deletion. It runs about 100 checks.
-
-```bash
-# apps/agent/.dev.vars (in addition to SECRET_KEY, and SETUP_TOKEN=local-setup-token)
-LOCAL_MODEL_URL=http://127.0.0.1:8799/v1
-LOCAL_MODEL_ID=mock
-SLACK_API_URL=http://127.0.0.1:8799/slack
-DEV_ALLOW_LOCAL_URLS=1
-
-rm -rf apps/agent/.wrangler/state && bun run --cwd apps/agent db:migrate
-bun run mock &                       # terminal 1
-REMOTE_BINDINGS=0 bun run dev        # terminal 2
-bun run e2e                          # terminal 3
-```
-
-Never set `SLACK_API_URL` or `DEV_ALLOW_LOCAL_URLS` on a deployed Worker.
-
-## License
-
-Apache-2.0. See [LICENSE](LICENSE).
+See [local development and optional features](docs/OPERATIONS.md), [private security reporting](SECURITY.md), and the [Apache-2.0 license](LICENSE).

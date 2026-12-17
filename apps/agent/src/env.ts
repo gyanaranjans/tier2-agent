@@ -3,7 +3,6 @@ import { env as workerEnv } from 'cloudflare:workers'
 export interface Env {
   DB: D1Database
   AI: unknown
-  ASSETS: Fetcher
   Sandbox?: DurableObjectNamespace
   SECRET_KEY?: string
   SECRET_KEY_PREVIOUS?: string

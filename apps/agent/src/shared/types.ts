@@ -175,13 +175,14 @@ export interface SlackStatus {
   manifest: Record<string, unknown>
 }
 
-export const DEFAULT_MODEL = 'cloudflare/@cf/moonshotai/kimi-k2.6'
+export const DEFAULT_MODEL = 'cloudflare/@cf/openai/gpt-oss-120b'
 
 export const MODEL_SUGGESTIONS: Array<{ id: string; label: string; needs?: string }> = [
-  { id: 'cloudflare/@cf/moonshotai/kimi-k2.6', label: 'Kimi K2.6 on Workers AI (no key)' },
+  { id: 'cloudflare/@cf/moonshotai/kimi-k2.6', label: 'Kimi K2.6 on Workers AI (Workers Paid)' },
   { id: 'cloudflare/@cf/openai/gpt-oss-120b', label: 'gpt-oss-120b on Workers AI (no key)' },
   { id: 'anthropic/claude-sonnet-4-6', label: 'Claude Sonnet 4.6', needs: 'ANTHROPIC_API_KEY' },
   { id: 'anthropic/claude-haiku-4-5', label: 'Claude Haiku 4.5', needs: 'ANTHROPIC_API_KEY' },
   { id: 'openai/gpt-5.5', label: 'GPT-5.5', needs: 'OPENAI_API_KEY' },
+  { id: 'google/gemini-flash-latest', label: 'Gemini Flash', needs: 'GEMINI_API_KEY' },
   { id: 'openrouter/deepseek/deepseek-v4-pro', label: 'DeepSeek V4 Pro via OpenRouter', needs: 'OPENROUTER_API_KEY' },
 ]

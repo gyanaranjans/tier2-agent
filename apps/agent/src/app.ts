@@ -1,6 +1,6 @@
 /**
- * The Worker's HTTP route map. Static console assets are served before this
- * runs, except for the prefixes listed in wrangler.jsonc run_worker_first.
+ * The headless Worker's HTTP route map. The terminal uses the auth/admin and
+ * per-agent bearer APIs; Slack uses its own signature-verified endpoint.
  */
 import { Hono } from 'hono'
 import { getDb } from './env.ts'
@@ -18,6 +18,7 @@ registerOptionalProviders(process.env as Record<string, string | undefined>)
 
 const app = new Hono<{ Variables: AppVariables }>()
 
+app.get('/', (c) => c.json({ name: 'tier2-agent-harness', interface: 'terminal and Slack' }))
 app.get('/health', (c) => c.json({ ok: true, ts: Date.now() }))
 
 setupSlackRoutes(app)

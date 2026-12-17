@@ -1,10 +1,7 @@
 /**
- * One-time setup: creates the D1 database, writes its id into wrangler.jsonc,
- * generates SECRET_KEY and SETUP_TOKEN into .dev.vars, and applies migrations
- * locally. With --remote it also uploads the secrets to the deployed Worker.
- *
- *   bun run setup            # local dev
- *   bun run setup --remote   # also create remote secrets (needs wrangler login)
+ * One-time setup. Local setup creates local-only secrets and runs migrations.
+ * Remote setup provisions D1 only. Set production secrets separately on your
+ * Worker to avoid copying local secrets or rotating deployed credentials.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -30,46 +27,50 @@ function readVars(): Record<string, string> {
   return vars
 }
 
-// 1. Secrets for local dev.
-const vars = readVars()
-let changed = false
-if (!vars.SECRET_KEY) { vars.SECRET_KEY = random(32); changed = true }
-if (!vars.SETUP_TOKEN) { vars.SETUP_TOKEN = random(12); changed = true }
-if (changed) {
-  writeFileSync(devVarsPath, Object.entries(vars).map(([k, v]) => `${k}=${v}`).join('\n') + '\n')
-  console.log('✓ wrote SECRET_KEY and SETUP_TOKEN to apps/agent/.dev.vars')
-} else {
-  console.log('✓ .dev.vars already has SECRET_KEY and SETUP_TOKEN')
-}
-
-// 2. D1 database (remote only; local dev uses a local SQLite file automatically).
-const config = readFileSync(wranglerPath, 'utf8')
 if (remote) {
-  if (config.includes('00000000-0000-0000-0000-000000000000')) {
-    const out = await $`${wrangler} d1 create tier2-agent`.cwd(app).nothrow().text()
+  const config = readFileSync(wranglerPath, 'utf8')
+  const existingWorker = /"name":\s*"([^"]+)"/.exec(config)?.[1]
+  const existingDb = /"database_name":\s*"([^"]+)"/.exec(config)?.[1]
+  const pendingId = '00000000-0000-0000-0000-000000000000'
+  const installedId = /"database_id":\s*"([^"]+)"/.exec(config)?.[1]
+  const installName = process.env.TIER2_INSTALL_NAME ?? existingWorker
+  if (!existingWorker || !existingDb || !installedId || !installName ||
+      !/^[a-z][a-z0-9-]{0,61}[a-z0-9]$/.test(installName) || installName === 'tier2-agent') {
+    throw new Error('Use a distinct lowercase Worker and D1 name (2-63 letters, digits or hyphens), not tier2-agent.')
+  }
+  if (installedId === pendingId) {
+    // Provision a new database. If the name already exists, Wrangler stops;
+    // this never looks up or adopts an existing database by its name.
+    const out = await $`${wrangler} d1 create ${installName} --update-config=false`.cwd(app).text()
     const id = /"database_id":\s*"([0-9a-f-]{36})"/.exec(out)?.[1] ?? /database_id\s*=\s*"([0-9a-f-]{36})"/.exec(out)?.[1]
-    if (!id) {
-      console.error(out)
-      console.error('✗ could not create the D1 database. If it already exists, put its id into wrangler.jsonc (wrangler d1 list).')
-      process.exit(1)
-    }
-    writeFileSync(wranglerPath, config.replace('00000000-0000-0000-0000-000000000000', id))
-    console.log(`✓ created D1 database tier2-agent (${id})`)
+    if (!id || id === pendingId) throw new Error('Cloudflare did not return a new D1 database ID. Check D1 for the newly created resource before retrying.')
+    const next = config
+      .replace(/("name":\s*")[^"]+(")/, `$1${installName}$2`)
+      .replace(/("database_name":\s*")[^"]+(")/, `$1${installName}$2`)
+      .replace(pendingId, id)
+    writeFileSync(wranglerPath, next)
+    console.log(`✓ created and bound a fresh D1 database for ${installName}`)
   } else {
-    console.log('✓ wrangler.jsonc already has a database id')
+    if (installName !== existingWorker || existingDb !== existingWorker) {
+      throw new Error('This checkout already binds a database. Use a fresh checkout to choose a different installation name.')
+    }
+    console.log(`✓ kept the existing D1 binding for ${installName}; verify it belongs to this installation`)
   }
-  for (const key of ['SECRET_KEY', 'SETUP_TOKEN'] as const) {
-    await $`echo ${vars[key]!} | ${wrangler} secret put ${key}`.cwd(app).quiet().nothrow()
-    console.log(`✓ uploaded ${key} as a Worker secret`)
+  console.log('Check Workers & Pages in the signed-in account to make sure this Worker name is unused on a first install.')
+  console.log('Next: bun run deploy, then configure separate production secrets as described in the README.')
+} else {
+  const vars = readVars()
+  let changed = false
+  if (!vars.SECRET_KEY) { vars.SECRET_KEY = random(32); changed = true }
+  if (!vars.SETUP_TOKEN) { vars.SETUP_TOKEN = random(12); changed = true }
+  if (changed) {
+    writeFileSync(devVarsPath, Object.entries(vars).map(([k, v]) => `${k}=${v}`).join('\n') + '\n', { mode: 0o600 })
+    console.log('✓ wrote SECRET_KEY and SETUP_TOKEN to apps/agent/.dev.vars')
+  } else {
+    console.log('✓ .dev.vars already has SECRET_KEY and SETUP_TOKEN')
   }
+
+  await $`${wrangler} d1 migrations apply DB --local`.cwd(app).quiet()
+  console.log('✓ applied migrations to the local database')
+  console.log('Next: bun run dev, then use the SETUP_TOKEN in apps/agent/.dev.vars to create a workspace.')
 }
-
-// 3. Local migrations.
-await $`${wrangler} d1 migrations apply DB --local`.cwd(app).quiet().nothrow()
-console.log('✓ applied migrations to the local database')
-
-console.log(`
-Next:
-  bun run dev        then open the printed URL and create your workspace
-  setup token:       ${vars.SETUP_TOKEN}
-${remote ? '  bun run deploy     to ship it\n' : '  bun run setup --remote && bun run deploy   to ship it to Cloudflare\n'}`)

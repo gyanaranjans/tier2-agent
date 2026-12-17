@@ -325,10 +325,63 @@ check('delete agent', (await owner.del(`/api/agents/${agentId}`)).status === 200
 check('its memory, keys and Slack settings are gone', (await owner.get(`/api/agents/${agentId}`)).status === 404 && (await v1(`/api/v1/agents/${agentId}/messages`, { text: 'hi' })).status === 401)
 await owner.del(`/api/agents/eng-${run}`)
 
-section('Console SPA')
-for (const path of ['/', '/agents', `/agents/x/settings`, '/conversations', '/workspace']) {
+section('Headless surface')
+const headless = await fetch(BASE)
+const headlessInfo = await headless.json().catch(() => ({})) as { interface?: string }
+check('GET / serves JSON harness info, not HTML', headless.status === 200 && headlessInfo.interface === 'terminal and Slack')
+for (const path of ['/agents', '/agents/x/settings', '/conversations', '/workspace']) {
   const response = await fetch(`${BASE}${path}`)
-  check(`GET ${path} serves the app`, response.status === 200 && (await response.text()).includes('<div id="root">'))
+  check(`GET ${path} has no console UI`, response.status === 404 && !response.headers.get('Content-Type')?.includes('text/html'))
+}
+
+section('Terminal and Slack setup')
+const { mkdtemp, stat, readFile, rm } = await import('node:fs/promises')
+const { join } = await import('node:path')
+const { tmpdir } = await import('node:os')
+const workDir = await mkdtemp(join(tmpdir(), 'tier2-e2e-cli-'))
+try {
+  const keyPath = join(workDir, 'chat.key')
+  const cliAgent = `cli-${run}`
+  const env = {
+    ...process.env,
+    TIER2_URL: BASE,
+    TIER2_EMAIL: OWNER.email,
+    TIER2_PASSWORD: OWNER.password,
+    TIER2_KEY_FILE: keyPath,
+    TIER2_MODEL: 'local/mock',
+    TIER2_AGENT_KEY: '',
+    TIER2_MESSAGE: 'hello',
+    TIER2_SLACK_BOT_TOKEN: 'xoxb-test-token',
+    TIER2_SLACK_SIGNING_SECRET: SIGNING_SECRET,
+  }
+  const invoke = async (command: string, overrides: Record<string, string> = {}, argument?: string) => {
+    const process = Bun.spawn([processExec, 'scripts/harness.ts', command, cliAgent, ...(argument ? [argument] : [])], {
+      env: { ...env, ...overrides }, stdout: 'pipe', stderr: 'pipe',
+    })
+    const [code, stdout] = await Promise.all([process.exited, new Response(process.stdout).text(), new Response(process.stderr).text()])
+    return { code, stdout }
+  }
+  const processExec = process.execPath
+  const ready = await invoke('setup')
+  const keyExists = await stat(keyPath).catch(() => null)
+  check('CLI sets up an agent and writes a 0600 key', ready.code === 0 && keyExists && (keyExists.mode & 0o777) === 0o600)
+  if (ready.code === 0 && keyExists) {
+    const key = await readFile(keyPath, 'utf8')
+    const repeated = await invoke('setup')
+    check('CLI setup keeps the existing chat key on a rerun', repeated.code === 0 && key === await readFile(keyPath, 'utf8'))
+    const model = await invoke('model', {}, 'local/mock')
+    check('CLI selects an installed model', model.code === 0)
+    const chat = await invoke('chat', { TIER2_AGENT_KEY: key.trim() })
+    check('CLI chats using the mock model', chat.code === 0 && /mock model/i.test(chat.stdout))
+    const manifest = await invoke('slack-manifest')
+    const data = manifest.code === 0 ? JSON.parse(manifest.stdout) : {}
+    check('CLI manifest targets this Worker and agent', data?.settings?.event_subscriptions?.request_url === `${BASE}/channels/slack/${cliAgent}/events`)
+    const connected = await invoke('slack-connect')
+    check('CLI configures Slack with mock credentials without printing them', connected.code === 0 && !connected.stdout.includes('xoxb-test-token') && !connected.stdout.includes(SIGNING_SECRET))
+  }
+  await owner.del(`/api/agents/${cliAgent}`)
+} finally {
+  await rm(workDir, { recursive: true, force: true })
 }
 
 console.log(`\n${passed} passed, ${failures.length} failed`)

@@ -18,7 +18,7 @@ const PATTERNS: Array<[string, RegExp]> = [
 /** Obvious fixtures used by the tests. */
 const ALLOWED = ['xoxb-test-token']
 
-const files = (await $`git ls-files`.text()).split('\n').filter((f) => f && !f.endsWith('bun.lock') && f !== 'scripts/secret-scan.ts')
+const files = (await $`git ls-files --cached --others --exclude-standard`.text()).split('\n').filter((f) => f && !f.endsWith('bun.lock') && f !== 'scripts/secret-scan.ts')
 let hits = 0
 for (const file of files) {
   const text = await Bun.file(file).text().catch(() => '')
@@ -35,4 +35,4 @@ if (hits) {
   console.error(`\n✗ ${hits} possible secret(s). Remove them (and rotate them) before committing.`)
   process.exit(1)
 }
-console.log(`✓ no secrets found in ${files.length} tracked files`)
+console.log(`✓ no secrets found in ${files.length} tracked and unignored files`)

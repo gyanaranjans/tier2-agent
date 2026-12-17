@@ -1,13 +1,13 @@
 # AGENTS.md: tier2-agent
 
-Self-hosted AI agents on Cloudflare: one Worker (Flue agents + Hono API + Slack + cron + React console), D1 for state. Product spec: [docs/PRD.md](docs/PRD.md).
+Self-hosted AI agents on Cloudflare: one Worker (Flue agents + Hono API + Slack + cron), D1 for state. Architecture: [docs/PRD.md](docs/PRD.md).
 
 ## Layout
 
 - `apps/agent/src/agents/assistant.ts`: the one Flue agent. It composes model, persona, memory, open loop, budget, sandbox, tools, skills and delivery.
 - `apps/agent/src/harness/`: pure logic (open loop, budgets, memory caps). It has no Flue imports, so it can be unit tested.
-- `apps/agent/src/tools/`: model-facing tools. `src/db/` holds the D1 stores. `src/api/` holds the console, auth and v1 routes. `src/channels/slack/` is Slack ingress and egress.
-- `apps/agent/web/`: the console SPA (React, TanStack Router and Query, Tailwind tokens in `web/styles.css`).
+- `apps/agent/src/tools/`: model-facing tools. `src/db/` holds the D1 stores. `src/api/` holds the authenticated admin and v1 routes. `src/channels/slack/` is Slack ingress and egress.
+- `scripts/harness.ts`: the terminal client for owner bootstrap, models, Slack and chat.
 - `packages/mcp`, `packages/security`: the MCP client and crypto/redaction/untrusted-content helpers.
 - `apps/agent/migrations/`: D1 migrations, append-only.
 
@@ -23,7 +23,6 @@ Self-hosted AI agents on Cloudflare: one Worker (Flue agents + Hono API + Slack 
 ## Rules
 
 - No em dashes or en dashes in user-visible copy (UI, Slack messages, prompts that shape replies).
-- Console components use the token classes (`bg-surface`, `text-ink`, `border-line`, `bg-accent`...), never raw colors or inline styles.
 - Changing agent behavior or an API means running `bun run e2e` against the mock services (see README) and, ideally, one real-model conversation.
 
 ```bash
